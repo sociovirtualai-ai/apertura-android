@@ -17,7 +17,8 @@ paso=inicio; ok=0
 for i in $(seq 1 45); do
   sleep 2; TX=$(ui | tr '\n' '|')
   if echo "$TX" | grep -qE "isn't responding"; then tocar Wait && echo "cartel del sistema: Wait" | tee -a $R; continue; fi
-  if [ $paso = entrar ] && grep -q 'class="android.widget.EditText"' pa/ui.xml && ! echo "$TX" | grep -q "Pantalla 1 de 3"; then foto 3-entrada; echo "ENTRADA a los $(( $(date +%s)-T0 )) s: $TX" | tee -a $R; ok=1; break; fi
+  # Desde el 27-nov la app abre DIRECTO en la entrada (sin presentación antes): el campo de entrada aparece solo (paso=inicio) o, en una versión con presentación, tras Saltar y Entrar.
+  if grep -q 'class="android.widget.EditText"' pa/ui.xml && ! echo "$TX" | grep -q "Pantalla 1 de 3"; then foto 3-entrada; echo "ENTRADA a los $(( $(date +%s)-T0 )) s: $TX" | tee -a $R; ok=1; break; fi
   if echo "$TX" | grep -qE "(^|\|)Saltar(\||$)"; then [ $paso = inicio ] && foto 1-presentacion; tocar Saltar && paso=saltada && echo "toca Saltar ($(( $(date +%s)-T0 )) s)" | tee -a $R; continue; fi
   if echo "$TX" | grep -qE "(^|\|)Entrar(\||$)"; then foto 2-antes-de-entrar; tocar Entrar && paso=entrar && echo "toca Entrar ($(( $(date +%s)-T0 )) s)" | tee -a $R; sleep 1; foto 2b-1s-despues; echo "al frente: $(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity')" | tee -a $R; continue; fi
   if echo "$TX" | grep -q "Sin conexión"; then foto 8-sin-conexion; tocar Reintentar && echo "Sin conexión: toca Reintentar ($(( $(date +%s)-T0 )) s)" | tee -a $R; continue; fi
