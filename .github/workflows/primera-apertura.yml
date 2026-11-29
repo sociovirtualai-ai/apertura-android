@@ -1,4 +1,4 @@
-# Primera apertura de un instalable de Android en un emulador LIMPIO (recién creado), hasta la pantalla de entrada.
+# Primera apertura (y entrada con la cuenta del revisor hasta mandar un mensaje en el chat, si el repo tiene los secretos REVISOR_TEL y REVISOR_COD) de un instalable de Android en un emulador LIMPIO (recién creado), hasta la pantalla de entrada.
 # Se dispara al cambiar ci/apertura.env (APK_URL=...). Se corre antes de mandarle a una persona un instalable o un link. No firma ni sube nada.
 name: primera-apertura
 on:
@@ -23,6 +23,8 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           PKG: ai.sociovirtual.mi
+          REVISOR_TEL: ${{ secrets.REVISOR_TEL }}
+          REVISOR_COD: ${{ secrets.REVISOR_COD }}
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
