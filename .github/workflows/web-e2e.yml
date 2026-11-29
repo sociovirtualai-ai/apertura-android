@@ -1,0 +1,34 @@
+# Prueba de punta a punta de Mi Socio Virtual (web) en WebKit: MAIN no tiene las librerías de WebKit, así que corre acá (repo público: Actions gratis).
+# Se dispara al subir ci/web/ en la rama web-e2e. El número y el código del revisor de Apple llegan como secretos; el código no se imprime ni se fotografía.
+name: web-e2e
+on:
+  push:
+    branches: [web-e2e]
+    paths: [ci/web/**]
+jobs:
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright
+        working-directory: ci/web
+        run: |
+          npm init -y >/dev/null
+          npm i playwright@1.61.0 >/dev/null
+          npx playwright install --with-deps webkit >/dev/null
+      - name: Recorrido
+        working-directory: ci/web
+        env:
+          REVISOR_TEL: ${{ secrets.REVISOR_TEL }}
+          REVISOR_COD: ${{ secrets.REVISOR_COD }}
+        run: |
+          printf '{"telefono":"%s","codigo":"%s"}' "$REVISOR_TEL" "$REVISOR_COD" | node prueba-e2e.mjs --out "$GITHUB_WORKSPACE/web-out" --solo webkit-iphone,webkit-android,webkit-compu
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-e2e-webkit
+          path: web-out/
