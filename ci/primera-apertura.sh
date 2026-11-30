@@ -47,12 +47,14 @@ revisor(){ # cada línea REVISOR queda en resultado.txt; devuelve 1 en la primer
   local T1; T1=$(date +%s)
   ui >/dev/null; campo || { echo "REVISOR NO: no hay campo del número" | tee -a $R; return 1; }; sleep 1
   adb shell input text "$(echo "$REVISOR_TEL" | sed 's/^+54//; s/[^0-9]//g' | sed -E 's/^(.)(..)(....)(.*)$/\1%s\2%s\3%s\4/')"; sleep 1; foto 4-numero
+  # el teclado puede tapar el botón (en API 34 el toque caía en una tecla): se guarda antes de tocar
+  adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true" && { adb shell input keyevent 4; sleep 1; }
   ui >/dev/null; tocar "Mandarme el código por WhatsApp" || { echo "REVISOR NO: no está el botón de mandar el código" | tee -a $R; foto 4x-sin-boton; return 1; }
   espera "Escribí el código" 30 || { echo "REVISOR NO: no pasó al paso del código; textos: $(tx)" | tee -a $R; foto 5x-sin-codigo; return 1; }
   foto 5-codigo-pedido; campo || { echo "REVISOR NO: no hay campo del código" | tee -a $R; return 1; }; sleep 1
   adb shell input text "$REVISOR_COD"; rm -f pa/ui.xml
   inicio_o_ofertas 90 || { echo "REVISOR NO: con el código no llegó al Inicio; textos: $(tx | cut -c1-300)" | tee -a $R; foto 6x-sin-inicio; return 1; }
-  tocar Saltar >/dev/null 2>&1 || true; sleep 1; foto 6-inicio; ui | grep -qE '^[0-9]{2,}$' || { echo "REVISOR NO: el Inicio no muestra cifras" | tee -a $R; return 1; }
+  tocar Saltar >/dev/null 2>&1 || true; sleep 1; foto 6-inicio; tx | grep -qE '(^|\|)[0-9]{2,}(\||$)' || { echo "REVISOR NO: el Inicio no muestra cifras" | tee -a $R; return 1; }
   echo "REVISOR entró y vio el Inicio con cifras ($(( $(date +%s)-T1 )) s)" | tee -a $R
   tocar Operante || { echo "REVISOR NO: no está la pestaña Operante" | tee -a $R; return 1; }; sleep 3; ui >/dev/null; tocar Entendido >/dev/null 2>&1 || true; sleep 1; ui >/dev/null
   local antes; antes=$(ui | grep -c "demostración"); campo || { echo "REVISOR NO: no hay campo del chat" | tee -a $R; foto 7x-sin-chat; return 1; }; sleep 1
