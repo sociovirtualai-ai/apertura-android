@@ -122,15 +122,17 @@ async function corrida(motor, perfil) {
       const hrefs = await p.evaluate(() => [...document.querySelectorAll('a[href^="http"]')].map((a) => a.href).filter((h) => /privacidad|terminos|términos|soporte|ayuda|mailto/i.test(h) || true)); const malos = [];
       for (const h of [...new Set(hrefs)].slice(0, 8)) { if (h.startsWith(BASE) || /sociovirtual\.ai/.test(h)) { const s = (await ctx.request.get(h, { timeout: 15000 }).catch(() => null))?.status(); if (!s || s >= 400) malos.push(`${h} -> ${s}`); } }
       if (malos.length) throw new Error(`links rotos: ${malos.join(', ')}`); return `${hrefs.length} links, los de sociovirtual.ai responden (por ${via})`; });
-    let sigueAdentro = false;
+    let sigueAdentro = false; let sinBorrar = false;
     await paso('Eliminar mi cuenta', async () => {
       await p.getByRole('button', { name: 'Eliminar mi cuenta' }).first().click(); const d = p.getByRole('alertdialog', { name: /Eliminar/ }); await d.waitFor({ timeout: 5000 });
       await p.screenshot({ path: path.join(dir, `${String(n + 1).padStart(2, '0')}-eliminar-pregunta.png`) });
+      // El borrado real lo hace UNA sola corrida (la misma que reporta): borrar la cuenta del revisor cierra las sesiones de todas las corridas que la usan a la vez (30-nov).
+      if (!reporta) { await d.getByRole('button', { name: 'Cancelar' }).click(); await p.waitForTimeout(500); sinBorrar = true; return 'hoja abierta y cancelada (el borrado real se prueba solo en chromium-iphone)'; }
       const vistos = []; const alResp = (r) => { if (/\/cuenta\/eliminar/.test(r.url())) vistos.push(r.status()); }; p.on('response', alResp);
       await d.getByRole('button', { name: 'Eliminar mi cuenta' }).click(); await p.waitForTimeout(6000); await p.waitForLoadState('load').catch(() => {}); p.off('response', alResp);
       if (p.url().includes('/acceso')) return `la cuenta se eliminó y la app volvió a la entrada (pedido a /acceso/api/cuenta/eliminar: ${vistos.join(',') || 'ninguno visto'})`;
       sigueAdentro = true; return `conocida: con la cuenta del revisor la app NO llama a /acceso/api/cuenta/eliminar (pedidos vistos: ${vistos.join(',') || 'ninguno'}) y la sesión sigue abierta en ${new URL(p.url()).pathname}; puede ser a propósito para no perder la cuenta de ejemplo: a confirmar con Tiago`; });
-    await paso('Volver a entrar', async () => { const nota = sigueAdentro ? 'la sesión nunca se cerró: se verifica el Inicio sin pasar por la entrada' : await entrar(ui); if (sigueAdentro) { await p.goto(`${BASE}/`, { waitUntil: 'load' }); await limpiar(); } await esperar(async () => /Personas activas/.test(await texto()), 15000, 'el Inicio otra vez'); return nota; });
+    if (!sinBorrar) await paso('Volver a entrar', async () => { const nota = sigueAdentro ? 'la sesión nunca se cerró: se verifica el Inicio sin pasar por la entrada' : await entrar(ui); if (sigueAdentro) { await p.goto(`${BASE}/`, { waitUntil: 'load' }); await limpiar(); } await esperar(async () => /Personas activas/.test(await texto()), 15000, 'el Inicio otra vez'); return nota; });
   } catch (e) { pasos.push({ nombre: 'corrida', estado: 'falla', fallas: [String(e).slice(0, 200)], notas: [] }); }
   await b.close();
   return { id, motor, perfil, ancho: P.vp.width, segundos: Math.round((Date.now() - t0) / 1000), pasos };
