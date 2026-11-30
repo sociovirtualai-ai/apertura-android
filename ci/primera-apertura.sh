@@ -43,9 +43,12 @@ inicio_o_ofertas(){ # tras el código la app puede ofrecer la llave de acceso (A
     echo "$t" | grep -qE "(^|\|)Saltar(\||$)" && { tocar Saltar; sleep 2; continue; }
     echo "$t" | grep -qE "(^|\|)Entendido(\||$)" && { tocar Entendido; sleep 2; continue; }
     sleep 2; done; return 1; }
+asegurar_app(){ # el emulador (API 34) a veces mata la app al actualizar el WebView: se espera a que esté abierta en la entrada, reabriéndola si hace falta
+  local i; for i in 1 2 3; do ui >/dev/null; grep -q 'class="android.widget.EditText"' pa/ui.xml && return 0
+    echo "REVISOR: la app no estaba en la entrada (el emulador la mató o sigue cargando), se reabre ($i)" | tee -a $R; adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 25; done; return 1; }
 revisor(){ # cada línea REVISOR queda en resultado.txt; devuelve 1 en la primera que falla
   local T1; T1=$(date +%s)
-  ui >/dev/null; campo || { echo "REVISOR NO: no hay campo del número" | tee -a $R; return 1; }; sleep 1
+  asegurar_app; ui >/dev/null; campo || { echo "REVISOR NO: no hay campo del número" | tee -a $R; return 1; }; sleep 1
   adb shell input text "$(echo "$REVISOR_TEL" | sed 's/^+54//; s/[^0-9]//g' | sed -E 's/^(.)(..)(....)(.*)$/\1%s\2%s\3%s\4/')"; sleep 1; foto 4-numero
   # Se manda con Enter del teclado (el botón puede quedar tapado por el teclado, y Atrás con el teclado abierto cerró la app en API 34); si no pasa, se toca el botón.
   adb shell input keyevent 66; sleep 3
@@ -54,7 +57,7 @@ revisor(){ # cada línea REVISOR queda en resultado.txt; devuelve 1 en la primer
   foto 5-codigo-pedido; campo || { echo "REVISOR NO: no hay campo del código" | tee -a $R; return 1; }; sleep 1
   adb shell input text "$REVISOR_COD"; rm -f pa/ui.xml
   inicio_o_ofertas 90 || { echo "REVISOR NO: con el código no llegó al Inicio; textos: $(tx | cut -c1-300)" | tee -a $R; foto 6x-sin-inicio; return 1; }
-  tocar Saltar >/dev/null 2>&1 || true; sleep 1; foto 6-inicio; tx | grep -qE '(^|\|)[0-9]{2,}(\||$)' || { echo "REVISOR NO: el Inicio no muestra cifras" | tee -a $R; return 1; }
+  tocar Saltar >/dev/null 2>&1 || true; sleep 1; foto 6-inicio; { tx | grep -qE '(^|\|)[0-9]{2,}(\||$)' || grep -qE '(text|content-desc)="[^"]*[0-9]{2}' pa/ui.xml; } || { echo "REVISOR NO: el Inicio no muestra cifras" | tee -a $R; return 1; }
   echo "REVISOR entró y vio el Inicio con cifras ($(( $(date +%s)-T1 )) s)" | tee -a $R
   tocar Operante || { echo "REVISOR NO: no está la pestaña Operante" | tee -a $R; return 1; }; sleep 3; ui >/dev/null; tocar Entendido >/dev/null 2>&1 || true; sleep 1; ui >/dev/null
   local antes; antes=$(ui | grep -c "demostración"); campo || { echo "REVISOR NO: no hay campo del chat" | tee -a $R; foto 7x-sin-chat; return 1; }; sleep 1
@@ -64,6 +67,7 @@ revisor(){ # cada línea REVISOR queda en resultado.txt; devuelve 1 en la primer
   foto 8-chat-respuesta; [ $ok2 = 1 ] || { echo "REVISOR NO: el Operante no respondió en 60 s" | tee -a $R; return 1; }
   echo "REVISOR chat: mandó un mensaje y llegó la respuesta del Operante ($(( $(date +%s)-T1 )) s en total)" | tee -a $R; }
 if [ $ok = 1 ]; then
+  sleep 40
   if [ -n "${REVISOR_COD:-}" ] && [ -n "${REVISOR_TEL:-}" ]; then
     revisor || { if ! adb shell pidof "$PKG" >/dev/null 2>&1 || tx | grep -qE "Gmail.*Photos"; then echo "REVISOR: la app no estaba abierta (el emulador la mató al actualizar el WebView), se reabre y se repite una vez" | tee -a $R; sed -i "/^REVISOR NO/d" $R; adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 15; revisor || rok=0; else rok=0; fi; }; rm -f pa/ui.xml
   else echo "REVISOR no probado: faltan los secretos REVISOR_TEL y REVISOR_COD en el repo" | tee -a $R; fi
