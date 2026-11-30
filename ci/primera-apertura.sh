@@ -53,6 +53,7 @@ despejar(){ # descarta carteles (tutorial: Saltar; aviso de IA: Entendido; llave
 revisor(){ # cada línea REVISOR queda en resultado.txt; devuelve 1 en la primera que falla
   local T1; T1=$(date +%s)
   asegurar_app; ui >/dev/null; campo || { echo "REVISOR NO: no hay campo del número" | tee -a $R; return 1; }; sleep 1
+  adb shell input keyevent 123; adb shell 'for i in $(seq 30); do input keyevent 67; done'   # se vacía el campo (si es un reintento todavía trae el número anterior)
   adb shell input text "$(echo "$REVISOR_TEL" | sed 's/^+54//; s/[^0-9]//g' | sed -E 's/^(.)(..)(....)(.*)$/\1%s\2%s\3%s\4/')"; sleep 1; foto 4-numero
   # Se manda con Enter del teclado (el botón puede quedar tapado por el teclado, y Atrás con el teclado abierto cerró la app en API 34); si no pasa, se toca el botón.
   adb shell input keyevent 66; sleep 3
