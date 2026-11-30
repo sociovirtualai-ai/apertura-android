@@ -46,6 +46,10 @@ inicio_o_ofertas(){ # tras el código la app puede ofrecer la llave de acceso (A
 asegurar_app(){ # el emulador (API 34) a veces mata la app al actualizar el WebView: se espera a que esté abierta en la entrada, reabriéndola si hace falta
   local i; for i in 1 2 3; do ui >/dev/null; grep -q 'class="android.widget.EditText"' pa/ui.xml && return 0
     echo "REVISOR: la app no estaba en la entrada (el emulador la mató o sigue cargando), se reabre ($i)" | tee -a $R; adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 25; done; return 1; }
+despejar(){ # descarta carteles (tutorial: Saltar; aviso de IA: Entendido; llave de acceso: Ahora no) que pueden aparecer tarde
+  local i t; for i in 1 2 3 4; do t=$(tx); local hizo=0
+    for b in Saltar Entendido "Ahora no"; do echo "$t" | grep -qE "(^|\|)$b(\||$)" && { tocar "$b"; hizo=1; sleep 2; t=$(tx); }; done
+    [ $hizo = 0 ] && [ $i -ge 2 ] && return 0; sleep 2; done; }
 revisor(){ # cada línea REVISOR queda en resultado.txt; devuelve 1 en la primera que falla
   local T1; T1=$(date +%s)
   asegurar_app; ui >/dev/null; campo || { echo "REVISOR NO: no hay campo del número" | tee -a $R; return 1; }; sleep 1
@@ -59,7 +63,7 @@ revisor(){ # cada línea REVISOR queda en resultado.txt; devuelve 1 en la primer
   inicio_o_ofertas 90 || { echo "REVISOR NO: con el código no llegó al Inicio; textos: $(tx | cut -c1-300)" | tee -a $R; foto 6x-sin-inicio; return 1; }
   tocar Saltar >/dev/null 2>&1 || true; sleep 1; foto 6-inicio; { tx | grep -qE '(^|\|)[0-9]{2,}(\||$)' || grep -qE '(text|content-desc)="[^"]*[0-9]{2}' pa/ui.xml; } || { echo "REVISOR NO: el Inicio no muestra cifras" | tee -a $R; return 1; }
   echo "REVISOR entró y vio el Inicio con cifras ($(( $(date +%s)-T1 )) s)" | tee -a $R
-  tocar Operante || { echo "REVISOR NO: no está la pestaña Operante" | tee -a $R; return 1; }; sleep 3; ui >/dev/null; tocar Entendido >/dev/null 2>&1 || true; sleep 1; ui >/dev/null
+  despejar; ui >/dev/null; tocar Operante || { echo "REVISOR NO: no está la pestaña Operante" | tee -a $R; return 1; }; sleep 3; despejar; ui >/dev/null
   local antes; antes=$(ui | grep -c "demostración"); campo || { echo "REVISOR NO: no hay campo del chat" | tee -a $R; foto 7x-sin-chat; return 1; }; sleep 1
   adb shell input text "prueba%sautomatica%scuantas%sventas%shubo"; sleep 1; foto 7-chat-escrito
   ui >/dev/null; tocar Mandar || { echo "REVISOR NO: no está el botón Mandar" | tee -a $R; return 1; }
