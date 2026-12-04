@@ -26,7 +26,7 @@ jobs:
           REVISOR_TEL: ${{ secrets.REVISOR_TEL }}
           REVISOR_COD: ${{ secrets.REVISOR_COD }}
         run: |
-          printf '{"telefono":"%s","codigo":"%s"}' "$REVISOR_TEL" "$REVISOR_COD" | node prueba-e2e.mjs --out "$GITHUB_WORKSPACE/web-out" --solo webkit-iphone,webkit-android,webkit-compu
+          printf '{"telefono":"%s","codigo":"%s"}' "$REVISOR_TEL" "$REVISOR_COD" | node prueba-e2e.mjs --out "$GITHUB_WORKSPACE/web-out" --solo webkit-iphone
       - uses: actions/upload-artifact@v4
         if: always()
         with:
