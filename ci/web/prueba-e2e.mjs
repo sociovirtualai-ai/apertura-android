@@ -61,6 +61,7 @@ async function corrida(motor, perfil) {
   const esperar = async (f, ms = 15000, qué = 'la condición') => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return; await p.waitForTimeout(300); } throw new Error(`no apareció ${qué} en ${Math.round(ms / 1000)} s`); };
   const texto = () => p.evaluate(() => document.body.innerText);
   const ir = async (nombre, hash) => { // toca el botón; si la pantalla no lo tiene a la vista (otra disposición), cae a la dirección
+    await limpiar(); // el recorrido de bienvenida sale 0,9 s después de cargar y puede llegar después del limpiar de la entrada: tapa la barra (WebKit iPhone, 4-dic)
     const bt = p.getByRole('button', { name: nombre }).first();
     if (await bt.count() && await bt.isVisible().catch(() => false)) { await bt.click({ timeout: 4000 }); return 'toque'; }
     await p.evaluate((h) => { location.hash = h; }, hash); return 'dirección'; };
