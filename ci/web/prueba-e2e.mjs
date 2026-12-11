@@ -44,7 +44,8 @@ async function corrida(motor, perfil) {
   p.on('response', (r) => { const s = r.status(); if (s >= 400 && r.url().startsWith(BASE)) { const u = new URL(r.url()).pathname; const k = CONOCIDAS.find((c) => c.re.test(u) && c.status === s); buf.push({ t: `pedido ${s}`, d: `${r.request().method()} ${u}`, conocida: k?.motivo }); } });
   p.on('requestfailed', (r) => { const e = r.failure()?.errorText || ''; if (r.url().startsWith(BASE) && !/ABORTED|abort|cancel/i.test(e)) buf.push({ t: 'pedido caído', d: `${r.method()} ${new URL(r.url()).pathname} ${e}` }); });
   const pasos = []; let n = 0;
-  const limpiar = async () => { for (const t of ['Saltar', 'Entendido']) { const x = p.getByRole('button', { name: t, exact: true }); if (await x.count()) { await x.first().click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(300); } } };
+  // El tutorial de la primera vez se abre 900 ms después de montar el Inicio (Tutorial.tsx) y manda a Inicio: con la máquina cargada aparece cuando el paso ya siguió y tapa los toques (11-dic, chromium-iphone, Conversaciones). Se espera a que aparezca (un momento) antes de cerrarlo.
+  const limpiar = async () => { await p.locator('.mi-tu').first().waitFor({ state: 'visible', timeout: 2500 }).catch(() => {}); for (const t of ['Saltar', 'Entendido']) { const x = p.getByRole('button', { name: t, exact: true }); if (await x.count()) { await x.first().click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(300); } } };
   const paso = async (nombre, fn, { solo } = {}) => {
     if (solo === false) { pasos.push({ nombre, estado: 'omitido', detalle: 'no aplica en este navegador' }); return; }
     buf.length = 0; const r = { nombre, estado: 'ok', fallas: [], notas: [], captura: `${String(++n).padStart(2, '0')}-${nombre.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png` };
@@ -93,7 +94,7 @@ async function corrida(motor, perfil) {
     await paso('Entrar con el número', async () => `${await entrar(ui)}; url ${new URL(p.url()).pathname}`);
     await paso('Inicio con cifras', async () => { await esperar(async () => /Mensajes/.test(await texto()) && /\d{2,}/.test(await texto()), 15000, 'las cifras de Inicio'); const t = await texto(); if (!/Personas activas/.test(t)) throw new Error('falta "Personas activas"'); });
     await paso('Conversaciones', async () => {
-      const via = await ir(/^Conversaciones$/, '#/conversaciones'); await esperar(async () => /Internos/.test(await texto()), 12000, 'la lista de conversaciones');
+      let via = ''; for (let i = 0; i < 3; i++) { await limpiar(); via = await ir(/^Conversaciones$/, '#/conversaciones'); await esperar(async () => /Internos/.test(await texto()), 12000, 'la lista de conversaciones'); if (!(await p.locator('.mi-tu').count())) break; } // si el tutorial apareció recién ahora, cierra y vuelve a ir (Tutorial.tsx manda a Inicio al abrirse)
       const fila = p.locator('button', { hasText: /\d\d\/\d\d/ }).first(); const quien = ((await fila.innerText()).split('\n').map((x) => x.trim()).filter((x) => x.length > 1)[0]) || ''; await fila.click(); await p.waitForTimeout(1500);
       const t = await texto(); if (!t.includes(quien.trim().split(' ')[0]) && t.length < 40) throw new Error('la conversación no abrió'); return `abrió la de ${quien} (por ${via})`; });
     await paso('Rutinas', async () => { await ir(/^Inicio$/, '#/inicio'); await p.waitForTimeout(800); await ir(/^Rutinas/, '#/inicio/rutinas'); await esperar(async () => /corrieron|rutinas/i.test(await texto()) && /Resumen|Saldos|Stock|Entregas/.test(await texto()), 12000, 'la lista de rutinas'); });
